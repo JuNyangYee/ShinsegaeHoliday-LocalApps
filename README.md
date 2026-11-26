@@ -30,7 +30,7 @@ WishKiosk와 같은 `tag_on`, `tag_off`, `boot`, `status.tag` 메시지를 처�
 
 장비 상태는 `main-interaction/status/local-apps/print/device/current`, 등록 PC는 `main-interaction/status/local-apps/print/owner/current` 문서를 사용합니다. 앱은 약 30초마다 Windows에서 실제 연결된 BIXOLON USB 장치를 검사하고 실행 상태, 출력 리스너 연결 상태, USB 인식 결과, 서버 시각을 기록합니다. 관리자페이지는 이 문서를 구독해 두 상태를 보여 주며 90초간 보고가 없으면 서버를 ‘응답 없음’, 프린터를 ‘확인 불가’로 표시합니다. 용지·커터 상태는 실제 출력 시 BIXOLON SDK로 확인합니다.
 
-경로 전환 시에는 새 경로를 허용하는 서버 규칙과 관리자페이지를 먼저 배포한 뒤 기존 LocalApps를 종료하고 업데이트합니다. 새 등록 문서가 없는 첫 실행에서는 기존 `print-owner`를 확인합니다. 같은 PC는 자동으로 이전하며, 다른 PC는 명시적으로 교체해야 합니다. 이전 중에도 `print`의 대기 요청과 `requests/{requestId}` 기록은 유지됩니다.
+경로 전환 시에는 새 경로를 허용하는 서버 규칙과 관리자페이지를 먼저 배포한 뒤 기존 LocalApps를 종료하고 업데이트합니다. 새 등록 문서가 없는 첫 실행에서는 기존 `print-owner`를 확인합니다. 같은 PC는 자동으로 이전하며, 다른 PC는 명시적으로 교체해야 합니다. 최초 등록 트랜잭션에서 새 두 문서를 기록하고 기존 `print-owner`와 `print-device` 문서를 함께 제거합니다. 최근 출력이 진행 중이면 이전을 보류합니다. 이전 중에도 `print`의 대기 요청과 `requests/{requestId}` 기록은 유지됩니다.
 
 **출력 PC 교체** — 최초 PC는 `run.bat`으로 자동 등록됩니다. 새 PC에서는 `setup.bat`을 마친 뒤 `register-printer.bat`을 한 번 실행하세요. 등록과 동시에 관리자 화면의 PC 이름과 장치 상태가 새 PC 값으로 교체됩니다. 연결 중인 이전 앱은 종료되고, 이전 PC가 나중에 부팅돼도 출력 권한을 다시 가져오지 않습니다. 대기 중인 출력 요청은 새 PC가 이어받습니다. 출력 중에는 교체를 보류하며, 기존 PC가 출력 도중 멈춘 경우에는 2분 후 용지 확인 상태로 넘길 수 있습니다. 새 PC의 자동 시작은 `startup-setup.bat`으로 등록합니다.
 

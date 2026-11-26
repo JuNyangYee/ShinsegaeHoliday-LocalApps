@@ -42,6 +42,24 @@ test("operator can save the last NFC tag", { skip: !process.env.FIRESTORE_EMULAT
   await assert.rejects(setDoc(tag, { tagId: "oops", updatedAt: serverTimestamp() }), { code: "permission-denied" });
 });
 
+test("initial registration with no previous owner or printer", { skip: !process.env.FIRESTORE_EMULATOR_HOST }, async t => {
+  const { db, host, projectId } = operatorDb(t);
+  const base = "main-interaction/status/local-apps/print";
+  const station = { id: "33333333-3333-4333-8333-333333333333", name: "new-pc" };
+  const documents = [base + "/owner/current", base + "/device/current"];
+  t.after(async () => {
+    for (const path of documents) {
+      const response = await fetch(`http://${host}/v1/projects/${projectId}/databases/(default)/documents/${path}`,
+        { method: "DELETE", headers: { Authorization: "Bearer owner" } });
+      assert.equal(response.status, 200);
+    }
+  });
+  await registerStation(db, station);
+  for (const path of documents) {
+    assert.equal((await getDocFromServer(doc(db, path))).get("stationId"), station.id);
+  }
+});
+
 test("operator permissions, two print listeners, lost acknowledgement and restart", {
   skip: !process.env.FIRESTORE_EMULATOR_HOST, timeout: 30000
 }, async t => {
@@ -72,8 +90,11 @@ test("operator permissions, two print listeners, lost acknowledgement and restar
   const nextStation = { id: "22222222-2222-4222-8222-222222222222", name: "replacement" };
   await seed(base + "print-owner", {stationId:{stringValue:station.id}, stationName:{stringValue:station.name},
     registeredAt:{timestampValue:"2026-11-26T00:00:00Z"}});
+  await seed(base + "print-device", {stationId:{stringValue:station.id}, printer:{stringValue:"connected"}});
   await assert.rejects(registerStation(db, nextStation), /register-printer/);
   await registerStation(db, station);
+  assert.equal((await getDocFromServer(doc(db, base + "print-owner"))).exists(), false);
+  assert.equal((await getDocFromServer(doc(db, base + "print-device"))).exists(), false);
   assert.equal((await getDocFromServer(doc(db, base + "print/owner/current"))).get("stationId"), station.id);
   await registerStation(db, station);
   const device = doc(db, base + "print/device/current");
