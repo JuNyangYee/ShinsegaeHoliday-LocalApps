@@ -4,15 +4,17 @@ export function tagReader(onTag, minRssi = null) {
   return event => {
     if (!event || typeof event !== "object") return;
     let tag;
-    if (event.type === "status") tag = event.tag;
+    if (event.type === "status") tag = event.connected === false || event.board_alive === false ? null : event.tag;
     else if (event.type === "tag_on") tag = event;
     else if (["tag_off", "boot"].includes(event.type) || (event.type === "link" && !event.connected)) tag = null;
     else return;
     const epc = String(tag?.epc ?? "").toUpperCase().replace(/[^0-9A-F]/g, "");
     const weak = minRssi !== null && typeof tag?.rssi === "number" && tag.rssi < minRssi;
     const next = tag?.present !== false && /^[0-9A-F]{8,64}$/.test(epc) && !weak ? epc : null;
-    if (next && next !== current) onTag(next);
-    current = next;
+    if (next !== current) {
+      current = next;
+      onTag(next);
+    }
   };
 }
 

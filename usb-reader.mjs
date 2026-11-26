@@ -3,14 +3,25 @@ import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
 
 export function usbScans(onTag, releaseGap, now = Date.now) {
-  let previous, lastSeen;
+  let previous = null, lastSeen, timer;
+  function release() {
+    if (previous !== null) {
+      previous = null;
+      onTag(null);
+    }
+  }
   return id => {
     if (!/^[0-9A-F]{8,64}$/.test(id)) return;
     const time = now();
-    const fresh = id !== previous || time - lastSeen >= releaseGap;
-    previous = id;
+    clearTimeout(timer);
+    // A delayed timer may still be pending after Windows resumes from sleep.
+    if (time - lastSeen >= releaseGap) release();
     lastSeen = time;
-    if (fresh) onTag(id);
+    if (id !== previous) {
+      previous = id;
+      onTag(id);
+    }
+    timer = setTimeout(release, releaseGap);
   };
 }
 

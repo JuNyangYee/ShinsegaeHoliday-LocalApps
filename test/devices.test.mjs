@@ -4,6 +4,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { initializeApp, deleteApp } from "firebase/app";
 import { connectFirestoreEmulator, doc, getDocFromServer, getFirestore, onSnapshot, serverTimestamp, setDoc, updateDoc } from "firebase/firestore";
 import { tagReader } from "../nfc.mjs";
+import { stationNfcWriter, trackNfcPresence } from "../nfc-presence.mjs";
 import { usbScans } from "../usb-reader.mjs";
 import { watchPrinter } from "../print-worker.mjs";
 import { registerStation } from "../printer-station.mjs";
@@ -19,19 +20,56 @@ test("WishKiosk tag_on and status represent one tap until removal", () => {
   read({ type: "tag_off" });
   read({ type: "tag_on", epc: "aabbccdd" });
   read({ type: "tag_on", epc: "abc" });
-  assert.deepEqual(seen, ["AABBCCDD", "AABBCCDD"]);
+  read({ type: "tag_on", epc: "AABBCCDD" });
+  read({ type: "status", tag: null });
+  read({ type: "tag_on", epc: "AABBCCDD" });
+  read({ type: "link", connected: false });
+  read({ type: "boot" });
+  assert.deepEqual(seen, ["AABBCCDD", null, "AABBCCDD", null, "AABBCCDD", null, "AABBCCDD", null]);
 });
 
-test("USB repeats refresh the presence window and a new tag is accepted immediately", () => {
-  let now = 0;
+test("USB reports a held tag once and clears exactly after the quiet window", t => {
+  t.mock.timers.enable({ apis: ["Date", "setTimeout"], now: 1000 });
   const seen = [];
-  const input = usbScans(id => seen.push(id), 2500, () => now);
+  const input = usbScans(id => seen.push(id), 2500);
   const a = "E2801170000002110B3C95F0", b = "0123ABCD";
-  for (now = 0; now < 8000; now += 400) input(a);
-  now = 10099; input(a);
-  now += 2500; input(a);
+  for (let i = 0; i < 20; i++) {
+    t.mock.timers.tick(400);
+    input(a);
+  }
+  t.mock.timers.tick(2499);
+  assert.deepEqual(seen, [a]);
+  t.mock.timers.tick(1);
+  assert.deepEqual(seen, [a, null]);
+  input(a);
   input("invalid"); input(b); input(a);
-  assert.deepEqual(seen, [a, a, b, a]);
+  t.mock.timers.tick(5000);
+  assert.deepEqual(seen, [a, null, a, b, a, null]);
+});
+
+test("auto mode keeps the remaining source and coalesces obsolete writes after a failure", async t => {
+  const attempts = [], committed = [];
+  const a = "AABBCCDD", b = "CCDD0011";
+  let fail;
+  const presence = trackNfcPresence(async (tag, changed, current) => {
+    attempts.push(tag);
+    if (tag === b && !fail) await new Promise((_, reject) => { fail = reject; });
+    if (current() && changed) committed.push(tag);
+  });
+  t.after(() => presence.stop());
+  const update = async (source, tag) => { presence.update(source, tag); await sleep(10); };
+  await update("usb", a);
+  await update("bridge", a);
+  await update("usb", null);
+  assert.deepEqual(committed, [null, a]);
+  await update("usb", b);
+  await update("usb", null); // Bridge still sees A.
+  fail(new Error("simulated network failure"));
+  await sleep(20);
+  assert.deepEqual(attempts, [null, a, b, a]);
+  await update("bridge", null);
+  assert.equal(committed.at(-1), null);
+  assert.ok(!committed.includes(b));
 });
 
 function operatorDb(t) {
@@ -68,6 +106,24 @@ test("initial registration with no previous owner or printer", { skip: !process.
     }
   });
   await registerStation(db, station);
+  const write = stationNfcWriter(db, station.id);
+  const obsolete = stationNfcWriter(db, "obsolete-PC");
+  const ref = doc(db, "main-interaction/status/local-apps/nfc");
+  const heartbeat = doc(ref, "server", "current");
+  await write(null, true, () => true);
+  assert.equal((await getDocFromServer(ref)).get("tagId"), null);
+  await write("AABBCCDD", true, () => true);
+  const held = (await getDocFromServer(ref)).get("updatedAt");
+  await write("AABBCCDD", false, () => true);
+  await obsolete(null, true, () => true);
+  await write(null, true, () => false);
+  assert.ok(held.isEqual((await getDocFromServer(ref)).get("updatedAt")));
+  assert.ok((await getDocFromServer(heartbeat)).exists());
+  await setDoc(ref, { tagId: null, updatedAt: serverTimestamp() }); // Server cleanup during an outage
+  await write("AABBCCDD", false, () => true);
+  assert.equal((await getDocFromServer(ref)).get("tagId"), "AABBCCDD");
+  await write(null, true, () => true);
+  assert.equal((await getDocFromServer(ref)).get("tagId"), null);
   for (const path of documents) {
     assert.equal((await getDocFromServer(doc(db, path))).get("stationId"), station.id);
   }

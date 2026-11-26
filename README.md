@@ -18,11 +18,11 @@ Windows 운영 PC에서 `git clone https://github.com/JuNyangYee/ShinsegaeHolida
 
 LocalApps는 시작 직후와 이후 약 30초마다 `main-interaction/status/local-apps/nfc/server/current`의 `updatedAt`을 서버 시각으로 기록합니다. 관리자 홈과 NFC 등록 화면은 마지막 보고 후 90초가 지나면 ‘NFC 서버 응답 없음’을 표시합니다. 이 상태는 로컬 서버와 Firestore 사이의 통신 상태입니다.
 
-태그를 읽으면 `main-interaction/status/local-apps/nfc`에 대문자 16진수 `tagId`와 서버 시각 `updatedAt`을 기록합니다. USB 리더에서 같은 값이 계속 들어오면 한 번만 기록합니다. 같은 태그가 마지막 입력 후 `NFC_RELEASE_MS`(기본 2500ms) 이상 지나 다시 들어오거나 다른 태그로 바뀌면 새로 기록합니다. 제거 신호가 없는 장치이므로 잠깐 뗐다 다시 올리면 한 번으로 처리될 수 있습니다.
+현재 태그는 `main-interaction/status/local-apps/nfc`의 `tagId`(대문자 16진수 또는 `null`)와 `updatedAt`(서버 시각)으로 보고합니다. 앱 시작 시 이전 실행의 잔류 태그를 비웁니다. USB 입력이 `NFC_RELEASE_MS`(기본 2500ms) 동안 끊기면 제거로 판단해 비우고, 같은 태그가 계속 들어오는 동안에는 인식 시각을 유지합니다. 2.5초 안에 떼었다 같은 태그를 다시 올리면 한 번으로 처리될 수 있습니다.
 
 기존 WishKiosk 브리지를 쓰는 PC는 `NFC_INPUT=bridge`와 `DESK_READER_WS`(기본 `ws://127.0.0.1:8767`)를 사용합니다. 이 방식은 `tag_on`, `tag_off`, `status.tag` 이벤트와 선택적 `DESK_MIN_RSSI`를 사용합니다. 기존 설정에 `NFC_INPUT`이 없으면 Windows에서 USB와 브리지를 모두 수신합니다.
 
-관리자는 고객을 조회한 후 저장할 때만 `main-interaction/nfc/id/{tagId}`의 `sessionId`를 연결합니다.
+브리지에서 제거·미인식·연결 해제를 받으면 그 입력의 태그를 즉시 해제합니다. 두 입력을 함께 사용하면 다른 입력에 남아 있는 태그를 유지합니다. 연결이 복구되면 현재 등록 PC인지 확인하고 최신 인식 상태를 보고합니다. 태그를 올리거나 떼는 작업은 `main-interaction/nfc/id/{tagId}`의 고객 연결을 변경하지 않습니다.
 
 ## 대기 영수증
 

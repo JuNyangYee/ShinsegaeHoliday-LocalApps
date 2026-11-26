@@ -1,6 +1,7 @@
 import { initializeApp } from "firebase/app";
 import { getAuth, signInWithEmailAndPassword } from "firebase/auth";
-import { doc, getFirestore, onSnapshot, serverTimestamp, setDoc } from "firebase/firestore";
+import { doc, getFirestore, onSnapshot } from "firebase/firestore";
+import { stationNfcWriter, trackNfcPresence } from "./nfc-presence.mjs";
 import { connectReader } from "./nfc.mjs";
 import { connectUsbReader } from "./usb-reader.mjs";
 import { watchPrinter } from "./print-worker.mjs";
@@ -25,38 +26,26 @@ async function main() {
   const db = getFirestore(app);
   const station = localStation();
   await registerStation(db, station, process.argv.includes("--register-printer"));
+  const presence = trackNfcPresence(stationNfcWriter(db, station.id));
   const health = reportPrinterHealth(db, station);
   const stopPrinter = watchPrinter(db, origin, station.id, undefined, health.setListener);
   onSnapshot(doc(db, ownerPath), { includeMetadataChanges: true }, snapshot => {
     if (snapshot.metadata.fromCache || snapshot.metadata.hasPendingWrites || snapshot.get("stationId") === station.id) return;
+    presence.stop();
     health.stop();
     stopPrinter();
     console.log("다른 PC로 영수증 장비가 교체되어 LocalApps를 종료합니다.");
     process.exit(0);
   }, error => console.error("영수증 PC 등록 상태 조회 실패:", error.code));
-  const nfc = doc(db, "main-interaction/status/local-apps/nfc");
-  const onTag = tagId => {
-    setDoc(nfc, { tagId, updatedAt: serverTimestamp() })
-      .then(() => console.log("태그 인식 저장됨"))
-      .catch(error => console.error("태그 저장 실패:", error.code));
-  };
+  const fromBridge = tag => presence.update("bridge", tag);
+  const fromUsb = tag => presence.update("usb", tag);
   // Existing bridge installations keep listening. Both inputs can also be selected explicitly.
   const mode = process.env.NFC_INPUT || "auto";
   if (!["auto", "usb", "bridge"].includes(mode)) throw new Error("NFC_INPUT: auto, usb, bridge");
-  if (mode !== "usb") connectReader(reader.href, onTag, minRssi);
+  if (mode !== "usb") connectReader(reader.href, fromBridge, minRssi);
   if (mode !== "bridge" && process.platform === "win32") {
-    connectUsbReader(onTag, process.env.NFC_USB_DEVICE || "VID_0483&PID_5750", Number(process.env.NFC_RELEASE_MS || 2500));
+    connectUsbReader(fromUsb, process.env.NFC_USB_DEVICE || "VID_0483&PID_5750", Number(process.env.NFC_RELEASE_MS || 2500));
   }
-  const nfcServer = doc(nfc, "server", "current");
-  async function reportNfcServer() {
-    try {
-      await setDoc(nfcServer, { updatedAt: serverTimestamp() });
-    } catch (error) {
-      console.error("NFC 서버 상태 보고 실패:", error.code);
-    }
-    setTimeout(reportNfcServer, 30000);
-  }
-  void reportNfcServer();
   console.log("Firebase 로그인 완료 · NFC와 영수증 출력 신호 대기");
 }
 
