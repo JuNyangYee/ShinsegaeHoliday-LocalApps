@@ -2,6 +2,7 @@ import { initializeApp } from "firebase/app";
 import { getAuth, signInWithEmailAndPassword } from "firebase/auth";
 import { doc, getFirestore, onSnapshot, serverTimestamp, setDoc } from "firebase/firestore";
 import { connectReader } from "./nfc.mjs";
+import { connectUsbReader } from "./usb-reader.mjs";
 import { watchPrinter } from "./print-worker.mjs";
 import { reportPrinterHealth } from "./printer-health.mjs";
 import { localStation, ownerPath, registerStation } from "./printer-station.mjs";
@@ -34,11 +35,18 @@ async function main() {
     process.exit(0);
   }, error => console.error("영수증 PC 등록 상태 조회 실패:", error.code));
   const nfc = doc(db, "main-interaction/status/local-apps/nfc");
-  connectReader(reader.href, tagId => {
+  const onTag = tagId => {
     setDoc(nfc, { tagId, updatedAt: serverTimestamp() })
       .then(() => console.log("태그 인식 저장됨"))
       .catch(error => console.error("태그 저장 실패:", error.code));
-  }, minRssi);
+  };
+  // Existing bridge installations keep listening. Both inputs can also be selected explicitly.
+  const mode = process.env.NFC_INPUT || "auto";
+  if (!["auto", "usb", "bridge"].includes(mode)) throw new Error("NFC_INPUT: auto, usb, bridge");
+  if (mode !== "usb") connectReader(reader.href, onTag, minRssi);
+  if (mode !== "bridge" && process.platform === "win32") {
+    connectUsbReader(onTag, process.env.NFC_USB_DEVICE || "VID_0483&PID_5750", Number(process.env.NFC_RELEASE_MS || 2500));
+  }
   console.log("Firebase 로그인 완료 · NFC와 영수증 출력 신호 대기");
 }
 

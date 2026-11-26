@@ -4,6 +4,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { initializeApp, deleteApp } from "firebase/app";
 import { connectFirestoreEmulator, doc, getDocFromServer, getFirestore, onSnapshot, serverTimestamp, setDoc, updateDoc } from "firebase/firestore";
 import { tagReader } from "../nfc.mjs";
+import { usbScans } from "../usb-reader.mjs";
 import { watchPrinter } from "../print-worker.mjs";
 import { registerStation } from "../printer-station.mjs";
 import { reportPrinterHealth } from "../printer-health.mjs";
@@ -19,6 +20,18 @@ test("WishKiosk tag_on and status represent one tap until removal", () => {
   read({ type: "tag_on", epc: "aabbccdd" });
   read({ type: "tag_on", epc: "abc" });
   assert.deepEqual(seen, ["AABBCCDD", "AABBCCDD"]);
+});
+
+test("USB repeats refresh the presence window and a new tag is accepted immediately", () => {
+  let now = 0;
+  const seen = [];
+  const input = usbScans(id => seen.push(id), 2500, () => now);
+  const a = "E2801170000002110B3C95F0", b = "0123ABCD";
+  for (now = 0; now < 8000; now += 400) input(a);
+  now = 10099; input(a);
+  now += 2500; input(a);
+  input("invalid"); input(b); input(a);
+  assert.deepEqual(seen, [a, a, b, a]);
 });
 
 function operatorDb(t) {
