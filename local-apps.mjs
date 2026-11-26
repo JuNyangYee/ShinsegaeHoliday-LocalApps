@@ -3,6 +3,7 @@ import { getAuth, signInWithEmailAndPassword } from "firebase/auth";
 import { doc, getFirestore, serverTimestamp, setDoc } from "firebase/firestore";
 import { connectReader } from "./nfc.mjs";
 import { watchPrinter } from "./print-worker.mjs";
+import { reportPrinterHealth } from "./printer-health.mjs";
 
 async function main() {
   const hosting = "https://puvilla-wish-garden.web.app";
@@ -20,7 +21,8 @@ async function main() {
   await signInWithEmailAndPassword(auth, process.env.ADMIN_EMAIL || "holiday-admin@puvilla.com",
     process.env.ADMIN_PASSWORD || "");
   const db = getFirestore(app);
-  watchPrinter(db, origin);
+  const health = reportPrinterHealth(db);
+  watchPrinter(db, origin, undefined, health.setListener);
   const nfc = doc(db, "main-interaction/status/local-apps/nfc");
   connectReader(reader.href, tagId => {
     setDoc(nfc, { tagId, updatedAt: serverTimestamp() })

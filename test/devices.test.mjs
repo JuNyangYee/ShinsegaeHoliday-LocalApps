@@ -19,21 +19,33 @@ test("WishKiosk tag_on and status represent one tap until removal", () => {
   assert.deepEqual(seen, ["AABBCCDD", "AABBCCDD"]);
 });
 
-test("operator permissions, two print listeners, lost acknowledgement and restart", {
-  skip: !process.env.FIRESTORE_EMULATOR_HOST, timeout: 30000
-}, async t => {
+function operatorDb(t) {
   const host = process.env.FIRESTORE_EMULATOR_HOST;
   assert.match(host, /^127\.0\.0\.1:\d+$/);
   const projectId = "demo-holiday-admin";
-  const app = initializeApp({ projectId, apiKey: "demo", appId: "demo" });
+  const app = initializeApp({ projectId, apiKey: "demo", appId: "demo" }, t.name);
   t.after(() => deleteApp(app));
   const db = getFirestore(app);
   connectFirestoreEmulator(db, "127.0.0.1", Number(host.split(":")[1]), {
     mockUserToken: { sub: "GUrnNF7IOogrmwokrBoZlyRoNDU2" }
   });
+  return { db, projectId, host };
+}
+
+test("operator can save the last NFC tag", { skip: !process.env.FIRESTORE_EMULATOR_HOST }, async t => {
+  const { db } = operatorDb(t);
+  const tag = doc(db, "main-interaction/status/local-apps/nfc");
+  await setDoc(tag, { tagId: "AABBCCDD", updatedAt: serverTimestamp() });
+  assert.equal((await getDocFromServer(tag)).get("tagId"), "AABBCCDD");
+  await assert.rejects(setDoc(tag, { tagId: "oops", updatedAt: serverTimestamp() }), { code: "permission-denied" });
+});
+
+test("operator permissions, two print listeners, lost acknowledgement and restart", {
+  skip: !process.env.FIRESTORE_EMULATOR_HOST, timeout: 30000
+}, async t => {
+  const { db, host, projectId } = operatorDb(t);
   const base = "main-interaction/status/local-apps/";
   const slot = doc(db, base + "print");
-  const tag = doc(db, base + "nfc");
   const day = "2030-01-02";
   const path = "/waiting/v1." + "a".repeat(79);
   async function seed(name, fields) {
@@ -51,9 +63,6 @@ test("operator permissions, two print listeners, lost acknowledgement and restar
       updatedAt: { timestampValue: "2001-01-01T00:00:00Z" }
     });
   }
-  await setDoc(tag, { tagId: "AABBCCDD", updatedAt: serverTimestamp() });
-  assert.equal((await getDocFromServer(tag)).get("tagId"), "AABBCCDD");
-  await assert.rejects(setDoc(tag, { tagId: "oops", updatedAt: serverTimestamp() }), { code: "permission-denied" });
   await seedPrint("queued", "test1");
   await assert.rejects(updateDoc(slot, { index: 10, updatedAt: serverTimestamp() }), { code: "permission-denied" });
   let sent = 0;
@@ -79,4 +88,7 @@ test("operator permissions, two print listeners, lost acknowledgement and restar
   await seedPrint("queued", "expired", "2000-01-01");
   await waitStatus("failed");
   assert.equal(sent, 1);
+  await seedPrint("queued", "next");
+  await waitStatus("succeeded");
+  assert.equal(sent, 2);
 });

@@ -26,6 +26,10 @@ WishKiosk와 같은 `tag_on`, `tag_off`, `boot`, `status.tag` 메시지를 처�
 
 제목·대기번호 숫자·QR 안내는 세션 언어에 맞는 글꼴을 앱의 `assets` 폴더에서 직접 읽습니다. 한국어(`ko`)와 영어(`en`)는 `ShinsegaeSans-Bold.otf`, 중국어 간체(`cn`)는 Noto Sans SC(`receipt-sc.ttf`), 일본어(`jp`)는 Noto Sans JP(`receipt-jp.ttf`)를 사용합니다. 모든 폰트는 앱에 포함되어 있어 Windows에 별도로 설치할 필요가 없습니다. 언어가 없는 기존 세션은 한국어로 출력합니다. Noto 파일에는 영수증에 사용하는 글리프가 들어 있으며 라이선스는 `assets/Noto-OFL.txt`에 있습니다.
 
+로컬 앱은 로그인 후 `main-interaction/status/local-apps/print` 한 문서에 Firestore `onSnapshot` 리스너를 연결합니다. 서버가 확인한 최초 스냅샷과 이후 변경에서 `queued` 요청을 처리합니다. 빈 문서나 처리 완료 상태에서는 다음 변경이 올 때까지 대기합니다. 앱이 중단된 경우에 대비해 `printing` 요청에만 한 번의 복구 타이머를 둡니다.
+
+장비 상태는 `main-interaction/status/local-apps/print-device` 문서로 보고합니다. 앱은 약 30초마다 Windows에서 실제 연결된 BIXOLON USB 장치를 검사하고 실행 상태, 출력 리스너 연결 상태, USB 인식 결과, 서버 시각을 기록합니다. 관리자페이지는 이 문서를 구독해 두 상태를 보여 주며 90초간 보고가 없으면 서버를 ‘응답 없음’, 프린터를 ‘확인 불가’로 표시합니다. 용지·커터 상태는 실제 출력 시 BIXOLON SDK로 확인합니다.
+
 | 상태 | 현장 동작 |
 |---|---|
 | `queued` | 앱 연결을 기다립니다. 앞선 요청이 처리될 때까지 다음 요청은 대기 확인 화면에서 다시 시도할 수 있습니다. |
