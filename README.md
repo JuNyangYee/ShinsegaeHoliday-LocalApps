@@ -4,12 +4,15 @@
 
 ## 실행
 
-1. Windows에 Node.js 22.9 이상과 Python 3.11 이상을 설치합니다. 프린터 드라이버 설치 파일과 한국어 설명서는 `installers`에 있습니다.
-2. `run.bat`을 실행합니다. 처음 실행할 때 `setup.bat`이 Python 가상 환경과 Node 패키지를 설치하고 `.env`를 만듭니다. 이후에는 같은 배치 파일로 시작합니다.
-3. 수동 실행 시 Firebase 운영자 비밀번호를 콘솔에 입력합니다. Windows 로그인 때마다 자동 실행하려면 앱을 계속 둘 폴더에서 `startup-setup.bat`을 한 번 실행합니다. 의존성을 설치하고, 입력한 비밀번호를 현재 Windows 사용자 계정으로 암호화해 보관하고, 시작프로그램에 바로가기를 등록합니다. 같은 세션에서 `run.bat`을 다시 열어도 앱은 하나만 실행됩니다.
-4. WishKiosk에서 사용하는 별도 리더 브리지 `puuvilla-hand-bridge`를 리더가 연결된 PC에서 실행합니다. 기본 주소는 `ws://127.0.0.1:8767`입니다. 다른 PC에 있다면 `.env`의 `DESK_READER_WS`를 변경합니다. 브리지가 늦게 시작되면 앱이 다시 연결합니다.
+Windows 운영 PC에서 `git clone https://github.com/JuNyangYee/ShinsegaeHoliday-LocalApps.git`으로 내려받은 뒤, 폴더 안의 배치 파일을 실행합니다.
 
-다른 PC로 옮길 때는 배포 ZIP 전체를 풀고 그 PC의 운영용 Windows 계정에서 `startup-setup.bat`을 실행합니다. 비밀번호 변경 또는 앱 폴더 이동 시에도 같은 파일로 등록을 갱신합니다. 자동 실행을 해제하려면 `shell:startup` 폴더에서 `Shinsegae Holiday LocalApps` 바로가기를 삭제합니다.
+1. **`setup.bat`** — 최초 설치. Node.js 24.12 이상과 Python 3.11 이상을 확인하고 필요한 런타임을 설치합니다. WinGet을 우선 사용하고, WinGet 설치가 불가능한 x64 PC에서는 공식 설치 파일의 SHA256을 검증한 뒤 실행합니다. 이어 Python 가상환경, Python·npm 패키지, BIXOLON 드라이버와 `.env`를 준비합니다. 드라이버 설치 창이 열리면 모델과 USB 포트를 선택합니다. 처음 입력한 Firebase 운영자 비밀번호는 현재 Windows 계정으로 암호화해 저장합니다.
+2. **`run.bat`** — 수동 실행. 같은 Windows 세션에서는 앱 하나만 실행됩니다.
+3. **`startup-setup.bat`** — 자동 실행이 필요한 운영 계정에서 한 번 실행합니다. 현재 사용자의 시작프로그램 폴더에 바로가기를 등록하여 다음 Windows 로그인부터 앱을 시작합니다.
+
+비밀번호를 바꿀 때는 `setup.bat -ResetPassword`를 실행합니다. 폴더를 옮긴 뒤에는 `startup-setup.bat`으로 바로가기를 갱신합니다. 자동 실행을 해제하려면 `shell:startup` 폴더에서 `Shinsegae Holiday LocalApps` 바로가기를 삭제합니다.
+
+WishKiosk에서 사용하는 별도 리더 브리지 `puuvilla-hand-bridge`를 리더가 연결된 PC에서 실행합니다. 기본 주소는 `ws://127.0.0.1:8767`입니다. 다른 PC에 있다면 `.env`의 `DESK_READER_WS`를 변경합니다. 브리지가 늦게 시작되면 앱이 다시 연결합니다.
 
 ## 태그 확인
 

@@ -10,11 +10,6 @@ $stateDir = Join-Path $env:LOCALAPPDATA 'ShinsegaeHoliday\LocalApps'
 $credentialFile = Join-Path $stateDir 'operator-password.xml'
 
 if ($RegisterStartup) {
-    $password = Read-Host 'Firebase operator password' -AsSecureString
-    if (!$password.Length) { throw 'Enter the Firebase operator password to register startup.' }
-    [void][IO.Directory]::CreateDirectory($stateDir)
-    # On Windows, Export-Clixml protects a SecureString with the current user's DPAPI key.
-    $password | Export-Clixml -LiteralPath $credentialFile
     [void][IO.Directory]::CreateDirectory($StartupFolder)
     $link = (New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path $StartupFolder 'Shinsegae Holiday LocalApps.lnk'))
     $link.TargetPath = Join-Path $PSHOME 'powershell.exe'
@@ -40,7 +35,7 @@ try {
     } else {
         & node --env-file-if-exists=.env -e "process.exit(process.env.ADMIN_PASSWORD ? 0 : 2)"
         if ($LASTEXITCODE -eq 2) {
-            if ($AtLogon) { throw 'Run startup-setup.bat to save the operator password.' }
+            if ($AtLogon) { throw 'Run setup.bat to save the operator password.' }
             $password = Read-Host 'Firebase operator password' -AsSecureString
             $env:ADMIN_PASSWORD = [Net.NetworkCredential]::new('', $password).Password
         } elseif ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
