@@ -16,6 +16,8 @@ Windows 운영 PC에서 `git clone https://github.com/JuNyangYee/ShinsegaeHolida
 
 ## 태그 확인
 
+LocalApps는 시작 직후와 이후 약 30초마다 `main-interaction/status/local-apps/nfc/server/current`의 `updatedAt`을 서버 시각으로 기록합니다. 관리자 홈과 NFC 등록 화면은 마지막 보고 후 90초가 지나면 ‘NFC 서버 응답 없음’을 표시합니다. 이 상태는 로컬 서버와 Firestore 사이의 통신 상태입니다.
+
 태그를 읽으면 `main-interaction/status/local-apps/nfc`에 대문자 16진수 `tagId`와 서버 시각 `updatedAt`을 기록합니다. USB 리더에서 같은 값이 계속 들어오면 한 번만 기록합니다. 같은 태그가 마지막 입력 후 `NFC_RELEASE_MS`(기본 2500ms) 이상 지나 다시 들어오거나 다른 태그로 바뀌면 새로 기록합니다. 제거 신호가 없는 장치이므로 잠깐 뗐다 다시 올리면 한 번으로 처리될 수 있습니다.
 
 기존 WishKiosk 브리지를 쓰는 PC는 `NFC_INPUT=bridge`와 `DESK_READER_WS`(기본 `ws://127.0.0.1:8767`)를 사용합니다. 이 방식은 `tag_on`, `tag_off`, `status.tag` 이벤트와 선택적 `DESK_MIN_RSSI`를 사용합니다. 기존 설정에 `NFC_INPUT`이 없으면 Windows에서 USB와 브리지를 모두 수신합니다.

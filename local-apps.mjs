@@ -47,6 +47,16 @@ async function main() {
   if (mode !== "bridge" && process.platform === "win32") {
     connectUsbReader(onTag, process.env.NFC_USB_DEVICE || "VID_0483&PID_5750", Number(process.env.NFC_RELEASE_MS || 2500));
   }
+  const nfcServer = doc(nfc, "server", "current");
+  async function reportNfcServer() {
+    try {
+      await setDoc(nfcServer, { updatedAt: serverTimestamp() });
+    } catch (error) {
+      console.error("NFC 서버 상태 보고 실패:", error.code);
+    }
+    setTimeout(reportNfcServer, 30000);
+  }
+  void reportNfcServer();
   console.log("Firebase 로그인 완료 · NFC와 영수증 출력 신호 대기");
 }
 
