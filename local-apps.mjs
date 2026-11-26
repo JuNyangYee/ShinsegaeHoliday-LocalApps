@@ -1,9 +1,10 @@
 import { initializeApp } from "firebase/app";
 import { getAuth, signInWithEmailAndPassword } from "firebase/auth";
-import { doc, getFirestore, serverTimestamp, setDoc } from "firebase/firestore";
+import { doc, getFirestore, onSnapshot, serverTimestamp, setDoc } from "firebase/firestore";
 import { connectReader } from "./nfc.mjs";
 import { watchPrinter } from "./print-worker.mjs";
 import { reportPrinterHealth } from "./printer-health.mjs";
+import { devicePath, localStation, registerStation } from "./printer-station.mjs";
 
 async function main() {
   const hosting = "https://puvilla-wish-garden.web.app";
@@ -21,8 +22,17 @@ async function main() {
   await signInWithEmailAndPassword(auth, process.env.ADMIN_EMAIL || "holiday-admin@puvilla.com",
     process.env.ADMIN_PASSWORD || "");
   const db = getFirestore(app);
-  const health = reportPrinterHealth(db);
-  watchPrinter(db, origin, undefined, health.setListener);
+  const station = localStation();
+  await registerStation(db, station, process.argv.includes("--register-printer"));
+  const health = reportPrinterHealth(db, station);
+  const stopPrinter = watchPrinter(db, origin, station.id, undefined, health.setListener);
+  onSnapshot(doc(db, devicePath + "/print-owner"), { includeMetadataChanges: true }, snapshot => {
+    if (snapshot.metadata.fromCache || snapshot.metadata.hasPendingWrites || snapshot.get("stationId") === station.id) return;
+    health.stop();
+    stopPrinter();
+    console.log("다른 PC로 영수증 장비가 교체되어 LocalApps를 종료합니다.");
+    process.exit(0);
+  }, error => console.error("영수증 PC 등록 상태 조회 실패:", error.code));
   const nfc = doc(db, "main-interaction/status/local-apps/nfc");
   connectReader(reader.href, tagId => {
     setDoc(nfc, { tagId, updatedAt: serverTimestamp() })

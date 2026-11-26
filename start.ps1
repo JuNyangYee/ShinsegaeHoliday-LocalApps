@@ -1,5 +1,6 @@
 param(
     [switch]$RegisterStartup,
+    [switch]$RegisterPrinter,
     [switch]$AtLogon,
     [string]$StartupFolder = [Environment]::GetFolderPath('Startup')
 )
@@ -41,7 +42,9 @@ try {
         } elseif ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     }
     do {
-        & node --env-file-if-exists=.env local-apps.mjs
+        $nodeArgs = @('--env-file-if-exists=.env', 'local-apps.mjs')
+        if ($RegisterPrinter) { $nodeArgs += '--register-printer' }
+        & node @nodeArgs
         if (!$AtLogon -or $LASTEXITCODE -ne 75) { break }
         Start-Sleep -Seconds 15
     } while ($true)

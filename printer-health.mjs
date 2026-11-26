@@ -15,7 +15,7 @@ export async function readUsbPrinter() {
   } catch { return "unknown"; }
 }
 
-export function reportPrinterHealth(db, inspect = readUsbPrinter) {
+export function reportPrinterHealth(db, station, inspect = readUsbPrinter) {
   const ref = doc(db, "main-interaction/status/local-apps/print-device");
   let listener = "connecting", stopped = false, running = false, timer;
   async function publish() {
@@ -27,7 +27,8 @@ export function reportPrinterHealth(db, inspect = readUsbPrinter) {
       const printer = await inspect();
       if (stopped) return;
       reported = listener;
-      await setDoc(ref, { status: "online", listener: reported, printer, updatedAt: serverTimestamp() });
+      await setDoc(ref, { stationId: station.id, stationName: station.name, status: "online",
+        listener: reported, printer, updatedAt: serverTimestamp() });
     } catch (error) {
       console.error("영수증 장비 상태 보고 실패:", error.code || error.name);
     } finally {

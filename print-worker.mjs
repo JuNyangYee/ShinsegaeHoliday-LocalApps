@@ -16,9 +16,10 @@ export function sendToPrinter(data) {
   });
 }
 
-export function watchPrinter(db, origin, send = sendToPrinter, onConnection = () => {}) {
+export function watchPrinter(db, origin, stationId, send = sendToPrinter, onConnection = () => {}) {
   const slot = doc(db, "main-interaction/status/local-apps/print");
   const waiting = doc(db, "main-interaction/waiting");
+  const owner = doc(db, "main-interaction/status/local-apps/print-owner");
   const inFlight = new Set();
   const obsolete = new Error("Request already advanced");
   const transient = new Set(["aborted", "cancelled", "deadline-exceeded", "unavailable", "resource-exhausted"]);
@@ -31,8 +32,9 @@ export function watchPrinter(db, origin, send = sendToPrinter, onConnection = ()
         return await runTransaction(db, async tx => {
           const row = (await tx.get(slot)).data();
           if (row?.requestId !== id || row.status !== from) throw obsolete;
+          if ((await tx.get(owner)).get("stationId") !== stationId) throw obsolete;
           const status = typeof next === "function" ? await next(row, tx) : next;
-          tx.update(slot, { status, updatedAt: serverTimestamp() });
+          tx.update(slot, { stationId, status, updatedAt: serverTimestamp() });
           return status === "printing" ? row : null;
         });
       } catch (error) {
