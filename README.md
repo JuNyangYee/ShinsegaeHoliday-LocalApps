@@ -12,7 +12,7 @@ Windows 운영 PC에서 `git clone https://github.com/JuNyangYee/ShinsegaeHolida
 
 비밀번호를 바꿀 때는 `setup.bat -ResetPassword`를 실행합니다. 폴더를 옮긴 뒤에는 `startup-setup.bat`으로 바로가기를 갱신합니다. 자동 실행을 해제하려면 `shell:startup` 폴더에서 `Shinsegae Holiday LocalApps` 바로가기를 삭제합니다.
 
-신규 설치는 USB 키보드형 리더(`NFC_INPUT=usb`)를 사용합니다. Windows Raw Input에서 `NFC_USB_DEVICE`와 일치하는 장치의 키만 처리합니다. 기본값은 현장 리더의 `VID_0483&PID_5750`입니다. 한/영 전환과 창 포커스에 관계없이 태그를 읽습니다. 리더의 키 입력은 Windows에서 포커스를 둔 앱에도 전달됩니다.
+LocalApps는 USB 키보드형 리더를 사용합니다. Windows Raw Input에서 `NFC_USB_DEVICE`와 일치하는 장치의 키만 처리합니다. 기본값은 현장 리더의 `VID_0483&PID_5750`입니다. 한/영 전환과 창 포커스에 관계없이 태그를 읽습니다. 리더의 키 입력은 Windows에서 포커스를 둔 앱에도 전달됩니다.
 
 ## 태그 확인
 
@@ -20,9 +20,7 @@ LocalApps는 시작 직후와 이후 약 30초마다 `main-interaction/status/lo
 
 현재 태그는 `main-interaction/status/local-apps/nfc`의 `tagId`(대문자 16진수 또는 `null`)와 `updatedAt`(서버 시각)으로 보고합니다. 앱 시작 시 이전 실행의 잔류 태그를 비웁니다. USB 입력이 `NFC_RELEASE_MS`(기본 2500ms) 동안 끊기면 제거로 판단해 비우고, 같은 태그가 계속 들어오는 동안에는 인식 시각을 유지합니다. 2.5초 안에 떼었다 같은 태그를 다시 올리면 한 번으로 처리될 수 있습니다.
 
-기존 WishKiosk 브리지를 쓰는 PC는 `NFC_INPUT=bridge`와 `DESK_READER_WS`(기본 `ws://127.0.0.1:8767`)를 사용합니다. 이 방식은 `tag_on`, `tag_off`, `status.tag` 이벤트와 선택적 `DESK_MIN_RSSI`를 사용합니다. 기존 설정에 `NFC_INPUT`이 없으면 Windows에서 USB와 브리지를 모두 수신합니다.
-
-브리지에서 제거·미인식·연결 해제를 받으면 그 입력의 태그를 즉시 해제합니다. 두 입력을 함께 사용하면 다른 입력에 남아 있는 태그를 유지합니다. 연결이 복구되면 현재 등록 PC인지 확인하고 최신 인식 상태를 보고합니다. 태그를 올리거나 떼는 작업은 `main-interaction/nfc/id/{tagId}`의 고객 연결을 변경하지 않습니다.
+연결이 복구되면 현재 등록 PC인지 확인하고 최신 인식 상태를 보고합니다. 태그를 올리거나 떼는 작업은 `main-interaction/nfc/id/{tagId}`의 고객 연결을 변경하지 않습니다.
 
 ## 대기 영수증
 

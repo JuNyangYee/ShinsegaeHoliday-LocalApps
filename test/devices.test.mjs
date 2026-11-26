@@ -3,30 +3,11 @@ import assert from "node:assert/strict";
 import { setTimeout as sleep } from "node:timers/promises";
 import { initializeApp, deleteApp } from "firebase/app";
 import { connectFirestoreEmulator, doc, getDocFromServer, getFirestore, onSnapshot, serverTimestamp, setDoc, updateDoc } from "firebase/firestore";
-import { tagReader } from "../nfc.mjs";
 import { stationNfcWriter, trackNfcPresence } from "../nfc-presence.mjs";
 import { usbScans } from "../usb-reader.mjs";
 import { watchPrinter } from "../print-worker.mjs";
 import { registerStation } from "../printer-station.mjs";
 import { reportPrinterHealth } from "../printer-health.mjs";
-
-test("WishKiosk tag_on and status represent one tap until removal", () => {
-  const seen = [];
-  const read = tagReader(id => seen.push(id), -35);
-  read({ type: "tag_on", epc: "aa-bb-cc-dd", rssi: -40 });
-  read({ type: "tag_on", epc: "aa-bb-cc-dd", rssi: -30 });
-  read({ type: "status", tag: { epc: "aabbccdd", present: true } });
-  read({ type: "temp", c: 20 });
-  read({ type: "tag_off" });
-  read({ type: "tag_on", epc: "aabbccdd" });
-  read({ type: "tag_on", epc: "abc" });
-  read({ type: "tag_on", epc: "AABBCCDD" });
-  read({ type: "status", tag: null });
-  read({ type: "tag_on", epc: "AABBCCDD" });
-  read({ type: "link", connected: false });
-  read({ type: "boot" });
-  assert.deepEqual(seen, ["AABBCCDD", null, "AABBCCDD", null, "AABBCCDD", null, "AABBCCDD", null]);
-});
 
 test("USB reports a held tag once and clears exactly after the quiet window", t => {
   t.mock.timers.enable({ apis: ["Date", "setTimeout"], now: 1000 });
@@ -47,7 +28,7 @@ test("USB reports a held tag once and clears exactly after the quiet window", t 
   assert.deepEqual(seen, [a, null, a, b, a, null]);
 });
 
-test("auto mode keeps the remaining source and coalesces obsolete writes after a failure", async t => {
+test("repeated USB scans are ignored and a failed write retries the latest presence", async t => {
   const attempts = [], committed = [];
   const a = "AABBCCDD", b = "CCDD0011";
   let fail;
@@ -57,17 +38,15 @@ test("auto mode keeps the remaining source and coalesces obsolete writes after a
     if (current() && changed) committed.push(tag);
   });
   t.after(() => presence.stop());
-  const update = async (source, tag) => { presence.update(source, tag); await sleep(10); };
-  await update("usb", a);
-  await update("bridge", a);
-  await update("usb", null);
+  const update = async tag => { presence.update(tag); await sleep(10); };
+  await update(a);
+  await update(a);
   assert.deepEqual(committed, [null, a]);
-  await update("usb", b);
-  await update("usb", null); // Bridge still sees A.
+  await update(b);
+  await update(null);
   fail(new Error("simulated network failure"));
   await sleep(20);
-  assert.deepEqual(attempts, [null, a, b, a]);
-  await update("bridge", null);
+  assert.deepEqual(attempts, [null, a, b, null]);
   assert.equal(committed.at(-1), null);
   assert.ok(!committed.includes(b));
 });

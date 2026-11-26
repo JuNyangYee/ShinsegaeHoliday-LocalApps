@@ -2,7 +2,6 @@ import { initializeApp } from "firebase/app";
 import { getAuth, signInWithEmailAndPassword } from "firebase/auth";
 import { doc, getFirestore, onSnapshot } from "firebase/firestore";
 import { stationNfcWriter, trackNfcPresence } from "./nfc-presence.mjs";
-import { connectReader } from "./nfc.mjs";
 import { connectUsbReader } from "./usb-reader.mjs";
 import { watchPrinter } from "./print-worker.mjs";
 import { reportPrinterHealth } from "./printer-health.mjs";
@@ -13,10 +12,6 @@ async function main() {
   const origin = new URL(process.env.WAITING_ORIGIN || "https://shinsegae-wishgarden.web.app");
   if (origin.protocol !== "https:" || origin.href !== origin.origin + "/")
     throw new Error("WAITING_ORIGIN에는 고객용 HTTPS 사이트 주소를 입력하세요.");
-  const reader = new URL(process.env.DESK_READER_WS || "ws://127.0.0.1:8767");
-  if (!["ws:", "wss:"].includes(reader.protocol)) throw new Error("DESK_READER_WS 주소를 확인하세요.");
-  const minRssi = process.env.DESK_MIN_RSSI ? Number(process.env.DESK_MIN_RSSI) : null;
-  if (minRssi !== null && !Number.isFinite(minRssi)) throw new Error("DESK_MIN_RSSI에는 숫자를 입력하세요.");
   const response = await fetch(hosting + "/__/firebase/init.json", { signal: AbortSignal.timeout(15000) });
   if (!response.ok) throw Object.assign(new Error("Firebase 설정 조회 실패"), { retryable: response.status >= 500 || response.status === 429 });
   const app = initializeApp(await response.json());
@@ -37,14 +32,8 @@ async function main() {
     console.log("다른 PC로 영수증 장비가 교체되어 LocalApps를 종료합니다.");
     process.exit(0);
   }, error => console.error("영수증 PC 등록 상태 조회 실패:", error.code));
-  const fromBridge = tag => presence.update("bridge", tag);
-  const fromUsb = tag => presence.update("usb", tag);
-  // Existing bridge installations keep listening. Both inputs can also be selected explicitly.
-  const mode = process.env.NFC_INPUT || "auto";
-  if (!["auto", "usb", "bridge"].includes(mode)) throw new Error("NFC_INPUT: auto, usb, bridge");
-  if (mode !== "usb") connectReader(reader.href, fromBridge, minRssi);
-  if (mode !== "bridge" && process.platform === "win32") {
-    connectUsbReader(fromUsb, process.env.NFC_USB_DEVICE || "VID_0483&PID_5750", Number(process.env.NFC_RELEASE_MS || 2500));
+  if (process.platform === "win32") {
+    connectUsbReader(presence.update, process.env.NFC_USB_DEVICE || "VID_0483&PID_5750", Number(process.env.NFC_RELEASE_MS || 2500));
   }
   console.log("Firebase 로그인 완료 · NFC와 영수증 출력 신호 대기");
 }

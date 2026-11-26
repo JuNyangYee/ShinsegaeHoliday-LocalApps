@@ -15,10 +15,7 @@ export function stationNfcWriter(db, stationId) {
   });
 }
 
-// Sources hold independent observations. The most recently presented tag wins until
-// that source clears, at which point a tag still present on the other reader resumes.
 export function trackNfcPresence(write) {
-  const sources = new Map();
   let tagId = null, revision = 0, confirmed = -1;
   let running = false, stopped = false, timer;
   async function publish() {
@@ -40,16 +37,11 @@ export function trackNfcPresence(write) {
   }
   void publish(); // Clear the previous run's scan before advertising availability.
   return {
-    update(source, id) {
-      if ((sources.get(source) ?? null) === id) return;
-      sources.delete(source);
-      if (id !== null) sources.set(source, id);
-      const next = [...sources.values()].at(-1) ?? null;
-      if (next !== tagId) {
-        tagId = next;
-        revision++;
-        void publish();
-      }
+    update(id) {
+      if (id === tagId) return;
+      tagId = id;
+      revision++;
+      void publish();
     },
     stop() { stopped = true; clearTimeout(timer); }
   };
