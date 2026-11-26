@@ -4,7 +4,7 @@ import { doc, getFirestore, onSnapshot, serverTimestamp, setDoc } from "firebase
 import { connectReader } from "./nfc.mjs";
 import { watchPrinter } from "./print-worker.mjs";
 import { reportPrinterHealth } from "./printer-health.mjs";
-import { devicePath, localStation, registerStation } from "./printer-station.mjs";
+import { localStation, ownerPath, registerStation } from "./printer-station.mjs";
 
 async function main() {
   const hosting = "https://puvilla-wish-garden.web.app";
@@ -26,7 +26,7 @@ async function main() {
   await registerStation(db, station, process.argv.includes("--register-printer"));
   const health = reportPrinterHealth(db, station);
   const stopPrinter = watchPrinter(db, origin, station.id, undefined, health.setListener);
-  onSnapshot(doc(db, devicePath + "/print-owner"), { includeMetadataChanges: true }, snapshot => {
+  onSnapshot(doc(db, ownerPath), { includeMetadataChanges: true }, snapshot => {
     if (snapshot.metadata.fromCache || snapshot.metadata.hasPendingWrites || snapshot.get("stationId") === station.id) return;
     health.stop();
     stopPrinter();

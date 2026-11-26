@@ -1,6 +1,7 @@
 import { execFile } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { doc, onSnapshot, runTransaction, serverTimestamp } from "firebase/firestore";
+import { ownerPath, printPath } from "./printer-station.mjs";
 
 const python = fileURLToPath(new URL("./.venv/Scripts/python.exe", import.meta.url));
 const script = fileURLToPath(new URL("./receipt.py", import.meta.url));
@@ -17,9 +18,9 @@ export function sendToPrinter(data) {
 }
 
 export function watchPrinter(db, origin, stationId, send = sendToPrinter, onConnection = () => {}) {
-  const slot = doc(db, "main-interaction/status/local-apps/print");
+  const slot = doc(db, printPath);
   const waiting = doc(db, "main-interaction/waiting");
-  const owner = doc(db, "main-interaction/status/local-apps/print-owner");
+  const owner = doc(db, ownerPath);
   const inFlight = new Set();
   const obsolete = new Error("Request already advanced");
   const transient = new Set(["aborted", "cancelled", "deadline-exceeded", "unavailable", "resource-exhausted"]);
