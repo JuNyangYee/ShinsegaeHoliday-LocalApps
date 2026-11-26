@@ -1,0 +1,81 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { setTimeout as sleep } from "node:timers/promises";
+import { initializeApp, deleteApp } from "firebase/app";
+import { connectFirestoreEmulator, doc, getDocFromServer, getFirestore, serverTimestamp, setDoc, updateDoc } from "firebase/firestore";
+import { tagReader } from "../nfc.mjs";
+import { watchPrinter } from "../print-worker.mjs";
+
+test("WishKiosk tag_on and status represent one tap until removal", () => {
+  const seen = [];
+  const read = tagReader(id => seen.push(id), -35);
+  read({ type: "tag_on", epc: "aa-bb-cc-dd", rssi: -40 });
+  read({ type: "tag_on", epc: "aa-bb-cc-dd", rssi: -30 });
+  read({ type: "status", tag: { epc: "aabbccdd", present: true } });
+  read({ type: "temp", c: 20 });
+  read({ type: "tag_off" });
+  read({ type: "tag_on", epc: "aabbccdd" });
+  read({ type: "tag_on", epc: "abc" });
+  assert.deepEqual(seen, ["AABBCCDD", "AABBCCDD"]);
+});
+
+test("operator permissions, two print listeners, lost acknowledgement and restart", {
+  skip: !process.env.FIRESTORE_EMULATOR_HOST, timeout: 30000
+}, async t => {
+  const host = process.env.FIRESTORE_EMULATOR_HOST;
+  assert.match(host, /^127\.0\.0\.1:\d+$/);
+  const projectId = "demo-holiday-admin";
+  const app = initializeApp({ projectId, apiKey: "demo", appId: "demo" });
+  t.after(() => deleteApp(app));
+  const db = getFirestore(app);
+  connectFirestoreEmulator(db, "127.0.0.1", Number(host.split(":")[1]), {
+    mockUserToken: { sub: "GUrnNF7IOogrmwokrBoZlyRoNDU2" }
+  });
+  const base = "main-interaction/status/local-apps/";
+  const slot = doc(db, base + "print");
+  const tag = doc(db, base + "nfc");
+  const day = "2030-01-02";
+  const path = "/waiting/v1." + "a".repeat(79);
+  async function seed(name, fields) {
+    const res = await fetch("http://" + host + "/v1/projects/" + projectId + "/databases/(default)/documents/" + name,
+      { method: "PATCH", headers: { Authorization: "Bearer owner", "Content-Type": "application/json" },
+        body: JSON.stringify({ fields }) });
+    assert.equal(res.status, 200);
+  }
+  await seed("main-interaction/waiting", { today: { stringValue: day } });
+  function seedPrint(status, requestId, date = day) {
+    return seed(base + "print", {
+      status: { stringValue: status }, requestId: { stringValue: requestId }, day: { stringValue: date },
+      index: { integerValue: "42" }, waitingPath: { stringValue: path },
+      updatedAt: { timestampValue: "2001-01-01T00:00:00Z" }
+    });
+  }
+  await setDoc(tag, { tagId: "AABBCCDD", updatedAt: serverTimestamp() });
+  assert.equal((await getDocFromServer(tag)).get("tagId"), "AABBCCDD");
+  await assert.rejects(setDoc(tag, { tagId: "oops", updatedAt: serverTimestamp() }), { code: "permission-denied" });
+  await seedPrint("queued", "test1");
+  await assert.rejects(updateDoc(slot, { index: 10, updatedAt: serverTimestamp() }), { code: "permission-denied" });
+  let sent = 0;
+  const sink = async job => {
+    assert.deepEqual(job, { index: 42, url: "https://example.com" + path });
+    sent++;
+    return "succeeded";
+  };
+  const start = () => watchPrinter(db, "https://example.com", sink);
+  const first = start(), second = start();
+  t.after(() => { first(); second(); });
+  async function waitStatus(status) {
+    for (let i = 0; i < 80; i++) {
+      if ((await getDocFromServer(slot)).get("status") === status) return;
+      await sleep(100);
+    }
+    assert.fail("Missing printer status " + status);
+  }
+  await waitStatus("succeeded");
+  assert.equal(sent, 1);
+  await seedPrint("printing", "interrupted");
+  await waitStatus("check-paper");
+  await seedPrint("queued", "expired", "2000-01-01");
+  await waitStatus("failed");
+  assert.equal(sent, 1);
+});
