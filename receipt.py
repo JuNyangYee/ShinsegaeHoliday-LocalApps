@@ -10,10 +10,10 @@ from PIL import Image, ImageDraw, ImageFont
 
 ROOT = Path(__file__).resolve().parent
 WIDTH = int(os.environ.get("PRINT_WIDTH", "512"))  # Same raster width as photobooth.
-FONT = Path(os.environ.get("WINDIR", "C:/Windows")) / "Fonts" / "malgunbd.ttf"
+SHINSEGAE_SANS = ROOT / "assets/ShinsegaeSans-Bold.otf"
 LABELS = {
-    "ko": ("대기번호", "실시간 대기번호 확인하기", FONT),
-    "en": ("Your queue number", "Check your queue number in real time", FONT),
+    "ko": ("대기번호", "실시간 대기번호 확인하기", SHINSEGAE_SANS),
+    "en": ("Your queue number", "Check your queue number in real time", SHINSEGAE_SANS),
     "cn": ("排队号码", "查看当前排队号码", ROOT / "assets/receipt-sc.ttf"),
     "jp": ("整理番号", "現在の整理番号を確認", ROOT / "assets/receipt-jp.ttf"),
 }

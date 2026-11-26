@@ -14,7 +14,7 @@ async function main() {
   const minRssi = process.env.DESK_MIN_RSSI ? Number(process.env.DESK_MIN_RSSI) : null;
   if (minRssi !== null && !Number.isFinite(minRssi)) throw new Error("DESK_MIN_RSSI에는 숫자를 입력하세요.");
   const response = await fetch(hosting + "/__/firebase/init.json", { signal: AbortSignal.timeout(15000) });
-  if (!response.ok) throw new Error("Firebase 설정 조회 실패");
+  if (!response.ok) throw Object.assign(new Error("Firebase 설정 조회 실패"), { retryable: response.status >= 500 || response.status === 429 });
   const app = initializeApp(await response.json());
   const auth = getAuth(app);
   await signInWithEmailAndPassword(auth, process.env.ADMIN_EMAIL || "holiday-admin@puvilla.com",
@@ -32,5 +32,7 @@ async function main() {
 
 main().catch(error => {
   console.error("시작 실패:", error.code || error.message);
-  process.exit(1);
+  const networkUnavailable = error.retryable || error.name === "TimeoutError"
+    || (error instanceof TypeError && error.message === "fetch failed") || error.code === "auth/network-request-failed";
+  process.exit(networkUnavailable ? 75 : 1);
 });
