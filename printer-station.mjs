@@ -4,7 +4,9 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { doc, runTransaction, serverTimestamp } from "firebase/firestore";
 
-export const devicePath = "main-interaction/status/local-apps";
+export const printPath = "main-interaction/status/local-apps/print";
+export const ownerPath = printPath + "/owner/current";
+export const healthPath = printPath + "/device/current";
 
 export function localStation() {
   const dir = join(process.env.LOCALAPPDATA, "ShinsegaeHoliday", "LocalApps");
@@ -18,12 +20,14 @@ export function localStation() {
 }
 
 export async function registerStation(db, station, replace = false) {
-  const owner = doc(db, devicePath + "/print-owner");
-  const slot = doc(db, devicePath + "/print");
+  const owner = doc(db, ownerPath);
+  const slot = doc(db, printPath);
   return runTransaction(db, async tx => {
-    const existing = (await tx.get(owner)).data();
-    if (existing?.stationId === station.id) return;
-    if (existing && !replace)
+    const current = (await tx.get(owner)).data();
+    if (current?.stationId === station.id) return;
+    // On the first cutover, an empty nested document does not mean the printer is unassigned.
+    const existing = current ?? (await tx.get(doc(db, "main-interaction/status/local-apps/print-owner"))).data();
+    if (existing && existing.stationId !== station.id && !replace)
       throw new Error("현재 영수증 PC: " + existing.stationName + ". 교체하려면 register-printer.bat을 실행하세요.");
     const job = (await tx.get(slot)).data();
     if (job?.status === "printing") {
@@ -33,7 +37,7 @@ export async function registerStation(db, station, replace = false) {
     }
     const identity = { stationId: station.id, stationName: station.name };
     tx.set(owner, { ...identity, registeredAt: serverTimestamp() });
-    tx.set(doc(db, devicePath + "/print-device"), { ...identity, status: "online", listener: "connecting",
+    tx.set(doc(db, healthPath), { ...identity, status: "online", listener: "connecting",
       printer: "unknown", updatedAt: serverTimestamp() });
   });
 }

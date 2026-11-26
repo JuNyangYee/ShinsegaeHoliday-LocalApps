@@ -2,10 +2,11 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { setTimeout as sleep } from "node:timers/promises";
 import { initializeApp, deleteApp } from "firebase/app";
-import { connectFirestoreEmulator, doc, getDocFromServer, getFirestore, serverTimestamp, setDoc, updateDoc } from "firebase/firestore";
+import { connectFirestoreEmulator, doc, getDocFromServer, getFirestore, onSnapshot, serverTimestamp, setDoc, updateDoc } from "firebase/firestore";
 import { tagReader } from "../nfc.mjs";
 import { watchPrinter } from "../print-worker.mjs";
 import { registerStation } from "../printer-station.mjs";
+import { reportPrinterHealth } from "../printer-health.mjs";
 
 test("WishKiosk tag_on and status represent one tap until removal", () => {
   const seen = [];
@@ -69,7 +70,26 @@ test("operator permissions, two print listeners, lost acknowledgement and restar
   let sent = 0;
   const station = { id: "11111111-1111-4111-8111-111111111111", name: "first" };
   const nextStation = { id: "22222222-2222-4222-8222-222222222222", name: "replacement" };
-  await registerStation(db, station, true);
+  await seed(base + "print-owner", {stationId:{stringValue:station.id}, stationName:{stringValue:station.name},
+    registeredAt:{timestampValue:"2026-11-26T00:00:00Z"}});
+  await assert.rejects(registerStation(db, nextStation), /register-printer/);
+  await registerStation(db, station);
+  assert.equal((await getDocFromServer(doc(db, base + "print/owner/current"))).get("stationId"), station.id);
+  await registerStation(db, station);
+  const device = doc(db, base + "print/device/current");
+  const health = reportPrinterHealth(db, station, async () => "connected");
+  t.after(() => health.stop());
+  health.setListener("ready");
+  await new Promise((resolve, reject) => {
+    const off = onSnapshot(device, { includeMetadataChanges: true }, snapshot => {
+      if (snapshot.metadata.fromCache || snapshot.metadata.hasPendingWrites || snapshot.get("listener") !== "ready") return;
+      off();
+      resolve();
+    }, reject);
+    t.after(off);
+  });
+  health.stop();
+  assert.equal((await getDocFromServer(slot)).get("requestId"), "test1");
   const sink = async job => {
     assert.deepEqual(job, { index: 42, url: "https://example.com" + path, language: "jp" });
     sent++;
@@ -101,7 +121,6 @@ test("operator permissions, two print listeners, lost acknowledgement and restar
   await seedPrint("succeeded", "busy");
   await registerStation(db, nextStation, true);
   await assert.rejects(registerStation(db, station), /register-printer/);
-  const device = doc(db, base + "print-device");
   assert.equal((await getDocFromServer(device)).get("stationName"), "replacement");
   await assert.rejects(setDoc(device, {stationId:station.id,stationName:station.name,status:"online",
     listener:"ready",printer:"connected",updatedAt:serverTimestamp()}), {code:"permission-denied"});
