@@ -48,7 +48,8 @@ export function watchPrinter(db, origin, send = sendToPrinter) {
           if (valid) return row;
         });
         if (job) {
-          const status = await send({ index: job.index, url: new URL(job.waitingPath, origin).href });
+          const status = await send({ index: job.index, url: new URL(job.waitingPath, origin).href,
+            language: job.language ?? "ko" });
           completion = { id: job.requestId, status };
         }
       } else if (latest?.status === "printing" && Date.now() - latest.updatedAt.toMillis() >= 120000) {

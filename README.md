@@ -17,7 +17,9 @@ WishKiosk와 같은 `tag_on`, `tag_off`, `boot`, `status.tag` 메시지를 처�
 
 관리자페이지의 **대기 확인**에서 대기번호나 전체 전화번호를 조회하고 원하는 번호 옆 **영수증 출력**을 누릅니다. 같은 전화번호에 여러 접수가 있으면 선택한 건만 출력합니다.
 
-서버의 `POST /api/main/queue/receipt`는 운영자 인증 후 운영일과 세션 ID로 대기번호와 암호화된 고객 링크를 구합니다. `main-interaction/status/local-apps/print`의 출력 요청에는 `requestId`, `sessionId`, `day`, `index`, `waitingPath`, `status`, `updatedAt`이 들어갑니다. 전화번호는 프린터에 전달하지 않습니다.
+서버의 `POST /api/main/queue/receipt`는 운영자 인증 후 운영일과 세션 ID로 대기번호와 암호화된 고객 링크를 구합니다. `main-interaction/status/local-apps/print`의 출력 요청에는 `requestId`, `sessionId`, `day`, `index`, `language`, `waitingPath`, `status`, `updatedAt`이 들어갑니다. 전화번호는 프린터에 전달하지 않습니다.
+
+번호 제목과 QR 아래 안내는 세션의 한국어(`ko`), 영어(`en`), 중국어 간체(`cn`), 일본어(`jp`) 설정을 따릅니다. 언어가 없는 기존 세션은 한국어로 출력합니다. 감열지용 중국어·일본어 글꼴은 관리자페이지의 Noto Sans SC/JP에서 필요한 글자를 추출했으며 라이선스는 `assets/Noto-OFL.txt`에 있습니다.
 
 | 상태 | 현장 동작 |
 |---|---|
@@ -32,5 +34,5 @@ WishKiosk와 같은 `tag_on`, `tag_off`, `boot`, `status.tag` 메시지를 처�
 ## 현장 확인
 
 - 인쇄 미리보기 생성은 `.venv\Scripts\python.exe receipt.py --preview`입니다. 결과는 `receipt-preview.png`입니다.
-- 테스트 영수증 한 장은 `.venv\Scripts\python.exe receipt.py --test-print`로 출력합니다. 테스트 번호는 37번이며 QR은 위시가든 공개 안내 페이지로 연결됩니다.
+- 테스트 영수증 한 장은 `.venv\Scripts\python.exe receipt.py --test-print`로 출력합니다. 예를 들어 일본어 미리보기는 `.venv\Scripts\python.exe receipt.py --preview --language jp`입니다. 샘플도 운영 영수증과 같은 문구를 사용합니다. 샘플 번호는 37번이며 QR은 위시가든 공개 안내 페이지로 연결됩니다.
 - 관리자페이지 저장소의 Hosting, `mainApi`, Firestore 규칙에 대응하는 변경을 배포한 뒤 운영 PC에서 사용합니다. 서버 연동 테스트는 데모 에뮬레이터에서 수행합니다.

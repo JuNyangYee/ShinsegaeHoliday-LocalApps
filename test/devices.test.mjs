@@ -47,6 +47,7 @@ test("operator permissions, two print listeners, lost acknowledgement and restar
     return seed(base + "print", {
       status: { stringValue: status }, requestId: { stringValue: requestId }, day: { stringValue: date },
       index: { integerValue: "42" }, waitingPath: { stringValue: path },
+      language: { stringValue: "jp" },
       updatedAt: { timestampValue: "2001-01-01T00:00:00Z" }
     });
   }
@@ -57,7 +58,7 @@ test("operator permissions, two print listeners, lost acknowledgement and restar
   await assert.rejects(updateDoc(slot, { index: 10, updatedAt: serverTimestamp() }), { code: "permission-denied" });
   let sent = 0;
   const sink = async job => {
-    assert.deepEqual(job, { index: 42, url: "https://example.com" + path });
+    assert.deepEqual(job, { index: 42, url: "https://example.com" + path, language: "jp" });
     sent++;
     return "succeeded";
   };

@@ -6,7 +6,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "printer-sdk"))
-from receipt import render
+from receipt import LABELS, render
 from bk3_print import BixolonPrinter
 
 
@@ -21,8 +21,8 @@ class RasterCapture(BixolonPrinter):
 
 class ReceiptTest(unittest.TestCase):
     def test_paper_matches_preview(self):
-        for sample in (False, True):
-            slip = render(37, "https://shinsegae-wishgarden.web.app/", sample)
+        for language in LABELS:
+            slip = render(37, "https://shinsegae-wishgarden.web.app/", language)
             capture = RasterCapture()
             capture._raster(slip, align=0)
             self.assertEqual(capture.payload, bytes(b ^ 255 for b in slip.tobytes()))
