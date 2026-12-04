@@ -10,6 +10,8 @@ Windows 운영 PC에서 `git clone https://github.com/JuNyangYee/ShinsegaeHolida
 2. **`run.bat`** — 수동 실행. 같은 Windows 세션에서는 앱 하나만 실행됩니다.
 3. **`startup-setup.bat`** — 자동 실행이 필요한 운영 계정에서 한 번 실행합니다. 현재 사용자의 시작프로그램 폴더에 바로가기를 등록하여 다음 Windows 로그인부터 앱을 시작합니다.
 
+자동 실행 중 Firebase 연결이나 Firestore 장비 등록이 일시적으로 실패하면 15초 후에 다시 시작합니다. 연결이 복구될 때까지 횟수 제한 없이 재시도합니다. 비밀번호, 접근 권한 또는 등록 PC가 맞지 않으면 오류를 표시하고 종료합니다.
+
 비밀번호를 바꿀 때는 `setup.bat -ResetPassword`를 실행합니다. 폴더를 옮긴 뒤에는 `startup-setup.bat`으로 바로가기를 갱신합니다. 자동 실행을 해제하려면 `shell:startup` 폴더에서 `Shinsegae Holiday LocalApps` 바로가기를 삭제합니다.
 
 LocalApps는 USB 키보드형 리더를 사용합니다. Windows Raw Input에서 `NFC_USB_DEVICE`와 일치하는 장치의 키만 처리합니다. 기본값은 현장 리더의 `VID_0483&PID_5750`입니다. 한/영 전환과 창 포커스에 관계없이 태그를 읽습니다. 리더의 키 입력은 Windows에서 포커스를 둔 앱에도 전달됩니다.

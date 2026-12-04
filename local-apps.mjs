@@ -40,7 +40,8 @@ async function main() {
 
 main().catch(error => {
   console.error("시작 실패:", error.code || error.message);
-  const networkUnavailable = error.retryable || error.name === "TimeoutError"
+  const retryableStartup = error.retryable || error.name === "TimeoutError"
+    || ["unavailable", "deadline-exceeded", "aborted", "resource-exhausted"].includes(error.code)
     || (error instanceof TypeError && error.message === "fetch failed") || error.code === "auth/network-request-failed";
-  process.exit(networkUnavailable ? 75 : 1);
+  process.exit(retryableStartup ? 75 : 1);
 });

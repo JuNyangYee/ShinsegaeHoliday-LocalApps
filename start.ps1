@@ -46,6 +46,7 @@ try {
         if ($RegisterPrinter) { $nodeArgs += '--register-printer' }
         & node @nodeArgs
         if (!$AtLogon -or $LASTEXITCODE -ne 75) { break }
+        Write-Host 'Firebase is temporarily unavailable. Retrying startup in 15 seconds...'
         Start-Sleep -Seconds 15
     } while ($true)
     exit $LASTEXITCODE
