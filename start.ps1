@@ -7,8 +7,6 @@ param(
 
 $ErrorActionPreference = 'Stop'
 Set-Location -LiteralPath $PSScriptRoot
-$stateDir = Join-Path $env:LOCALAPPDATA 'ShinsegaeHoliday\LocalApps'
-$credentialFile = Join-Path $stateDir 'operator-password.xml'
 
 if ($RegisterStartup) {
     [void][IO.Directory]::CreateDirectory($StartupFolder)
@@ -30,25 +28,8 @@ if (!$ownsInstance) {
     exit 0
 }
 try {
-    if (Test-Path -LiteralPath $credentialFile) {
-        $password = Import-Clixml -LiteralPath $credentialFile
-        $env:ADMIN_PASSWORD = [Net.NetworkCredential]::new('', $password).Password
-    } else {
-        & node --env-file-if-exists=.env -e "process.exit(process.env.ADMIN_PASSWORD ? 0 : 2)"
-        if ($LASTEXITCODE -eq 2) {
-            if ($AtLogon) { throw 'Run setup.bat to save the operator password.' }
-            $password = Read-Host 'Firebase operator password' -AsSecureString
-            $env:ADMIN_PASSWORD = [Net.NetworkCredential]::new('', $password).Password
-        } elseif ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-    }
-    do {
-        $nodeArgs = @('--env-file-if-exists=.env', 'local-apps.mjs')
-        if ($RegisterPrinter) { $nodeArgs += '--register-printer' }
-        & node @nodeArgs
-        if (!$AtLogon -or $LASTEXITCODE -ne 75) { break }
-        Write-Host 'Firebase is temporarily unavailable. Retrying startup in 15 seconds...'
-        Start-Sleep -Seconds 15
-    } while ($true)
+    & node (Join-Path $PSScriptRoot 'update-at-start.mjs')
+    & (Join-Path $PSScriptRoot 'run-installed.ps1') -AtLogon:$AtLogon -RegisterPrinter:$RegisterPrinter
     exit $LASTEXITCODE
 } finally {
     Remove-Item Env:ADMIN_PASSWORD -ErrorAction SilentlyContinue
