@@ -12,7 +12,7 @@ Windows 운영 PC에서 `git clone https://github.com/JuNyangYee/ShinsegaeHolida
 
 수동·자동 실행 시 운영 계정의 Git으로 `origin/main`을 받아 최신 커밋으로 이동한 뒤 앱을 시작합니다. 네트워크 응답은 최대 20초 기다립니다. GitHub에 연결할 수 없거나, 작업 중인 변경이나 브랜치 분기가 있으면 현재 설치본을 실행합니다. 비공개 저장소는 운영 계정에 GitHub 읽기 권한과 Git 인증이 저장되어 있어야 합니다. 업데이트에 새 의존성이나 드라이버가 포함되면 `setup.bat`을 다시 실행합니다.
 
-자동 실행 중 Firebase 연결이나 Firestore 장비 등록이 일시적으로 실패하면 15초 후에 다시 시작합니다. 연결이 복구될 때까지 횟수 제한 없이 재시도합니다. 비밀번호, 접근 권한 또는 등록 PC가 맞지 않으면 오류를 표시하고 종료합니다.
+`run.bat`과 Windows 로그인 자동 실행은 Firebase 연결이나 Firestore 장비 등록이 일시적으로 실패하면 15초 후 다시 시작합니다. 공유기가 늦게 켜져도 연결이 복구될 때까지 재시도합니다. 비밀번호, 접근 권한 또는 등록 PC가 맞지 않으면 오류를 표시하고 종료합니다. PC를 교체하는 `register-printer.bat`은 한 번만 실행을 시도합니다.
 
 비밀번호를 바꿀 때는 `setup.bat -ResetPassword`를 실행합니다. 폴더를 옮긴 뒤에는 `startup-setup.bat`으로 바로가기를 갱신합니다. 자동 실행을 해제하려면 `shell:startup` 폴더에서 `Shinsegae Holiday LocalApps` 바로가기를 삭제합니다.
 
